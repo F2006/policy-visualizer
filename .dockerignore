@@ -1,0 +1,18 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+.git
+.github
+.idea
+.vscode
+node_modules
+dist
+build
+e2e
+docs
+playwright-report
+test-results
+*.md
+.env*
+Dockerfile
+.dockerignore

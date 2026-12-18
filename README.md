@@ -154,6 +154,60 @@ If you host the build publicly, serve it over HTTPS and set a full
 can't frame the page. The build includes a `<meta>` policy (see
 `vite.config.ts`), but a `<meta>` policy cannot set `frame-ancestors`.
 
+## Docker
+
+The `Dockerfile` packages the app as a small static-site image (about 20 MB).
+
+### How the image is configured
+
+- **Multi-stage build.** The first stage (`node:22-alpine`) runs `npm ci
+  --ignore-scripts` and `npm run build`. The second stage
+  (`nginxinc/nginx-unprivileged:stable-alpine-slim`) receives only the built
+  `dist/` files. The final image contains no Node, npm, or source code.
+- **Non-root.** nginx runs as uid 101 and listens on port 3000 inside the
+  container, so it needs no root privileges or extra capabilities.
+- **Web server settings** are in `nginx.conf`:
+  - Only `GET` and `HEAD` are allowed; other methods return 405.
+  - The server version is hidden and dotfiles return 404.
+  - Responses include a `Content-Security-Policy` header (with
+    `frame-ancestors 'none'`), `X-Content-Type-Options`, `Referrer-Policy`,
+    `Permissions-Policy`, and `Cross-Origin-Opener-Policy`.
+  - `index.html` is not cached, and hashed files under `/assets/` are cached
+    for one year.
+- **Healthcheck.** Docker checks `http://127.0.0.1:3000/` every 30 seconds.
+- **`.dockerignore`** keeps `.git`, `node_modules`, `dist`, and docs out of
+  the build context.
+
+### Build the image
+
+```bash
+docker build -t policy-visualizer .
+```
+
+### Run the container
+
+```bash
+docker run --rm -p 3000:3000 \
+  --read-only --tmpfs /tmp \
+  --cap-drop ALL --security-opt no-new-privileges \
+  policy-visualizer
+```
+
+Then open <http://localhost:3000>. If port 3000 is taken on your machine
+(for example by `npm run dev`), map a different host port, such as
+`-p 3100:3000`.
+
+The extra flags are optional hardening. The container works with a read-only
+root filesystem (nginx writes only to `/tmp`), with all Linux capabilities
+dropped, and with privilege escalation disabled.
+
+### Notes
+
+- The base images use floating tags. For reproducible builds, pin them with
+  `@sha256:...` digests.
+- Serve the container behind HTTPS (a reverse proxy or load balancer) if you
+  expose it beyond your machine.
+
 ## Test and lint
 
 ```bash
